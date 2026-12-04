@@ -67,7 +67,7 @@ Copy the block below once per decision.
   I chose Go and the "Pathfinder" concept (20-minute steps, skip what you already know, an agent
   that argues about step order) and added importing skills from a CV, portfolio or LinkedIn PDF.
   The agent then wrote the skeleton, the skill graph loader and table-driven tests.
-- **Commits:** filled in after the first commit
+- **Commits:** `2d1f097`
 - **Looking back:**
 
 ## Anything else
