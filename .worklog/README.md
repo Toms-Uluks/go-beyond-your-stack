@@ -35,45 +35,40 @@ The first command should list the commits for that decision. The second should s
 
 | | |
 |---|---|
-| Stack you built in | |
-| Interface (API, CLI, UI, other) | |
-| Coding agent(s) and model(s) | |
-| LLM used in the agent feature | |
+| Stack you built in | Go |
+| Interface (API, CLI, UI, other) | HTTP JSON API plus a server-rendered web UI |
+| Coding agent(s) and model(s) | Claude (Claude Opus 5.5) |
+| LLM used in the agent feature | Claude, via the Anthropic API |
 | Extensions built, if any | |
 
 ## Decisions
 
 Copy the block below once per decision.
 
-### D1. Title of the decision
-
-- **When:** day 1, 2, 3, 4 or 5
-- **Area:** for example architecture, data, testing, tooling, interface, agent setup
-- **Context:** what problem or question you faced
-- **Options considered:** the alternatives you weighed, at least two
-- **Choice:** what you went with
-- **Why:** the reasons, including trade-offs you accepted
-- **Agent's role:** what you asked your coding agent to do here, and where you steered, corrected or overruled it
-- **Commits:** short hashes of the commits tagged `Decision: D1`, filled in as you go
-- **Looking back:** would you decide the same way? What would you change with more time?
-
----
-
-### Example
-
-*Delete this example before you submit.*
-
-### D1. Use one shared formatter config instead of editor defaults
+### D1. Go, standard library first, one HTTP service with a server-rendered UI
 
 - **When:** day 1
-- **Area:** tooling
-- **Context:** files written by the agent and by me were formatted differently, which made diffs noisy.
-- **Options considered:** rely on editor defaults; add a formatter with a config file in the repo.
-- **Choice:** a formatter with a config file, run before every commit.
-- **Why:** clean diffs make the agent's changes easier to review. Trade-off: one extra setup step.
-- **Agent's role:** I asked the agent to add the config and reformat the repo, then checked that only whitespace changed.
-- **Commits:** `a1b2c3d`, `e4f5a6b`
-- **Looking back:** same choice. I'd set it up before the first commit next time.
+- **Area:** architecture
+- **Context:** I had to pick one stack from my assigned tier and decide the overall shape of the
+  service before writing code. Judges score how idiomatic the code is, and the demo must show all
+  five capabilities on screen.
+- **Options considered:** a CLI only; a JSON API plus a separate JS frontend; one Go HTTP service
+  with a JSON API and server-rendered pages (`html/template` + htmx). For the server: a framework
+  (Gin, Echo, chi) or the standard library `net/http`, whose router handles methods and path
+  values since Go 1.22.
+- **Choice:** Go. One binary, `cmd/pathfinder`, with domain packages under `internal/`. Standard
+  library `net/http` routing, `log/slog`, `context` timeouts and graceful shutdown. The UI is
+  server-rendered so there is no JS build. The skill graph is validated at load time (unique IDs,
+  known parents, no cycles) so the rest of the code can trust it.
+- **Why:** the standard library is what idiomatic Go looks like today, and it keeps dependencies
+  close to zero. A web UI shows better in a 3-minute video than a CLI. Trade-off: hand-written
+  routing and JSON helpers instead of framework conveniences, and a less fancy UI than a React app.
+- **Agent's role:** I asked the agent to read the challenge and propose concepts and an architecture.
+  I chose Go and the "Pathfinder" concept (20-minute steps, skip what you already know, an agent
+  that argues about step order) and added importing skills from a CV, portfolio or LinkedIn PDF.
+  The agent then wrote the skeleton, the skill graph loader and table-driven tests.
+- **Commits:** filled in after the first commit
+- **Looking back:**
 
 ## Anything else
 
