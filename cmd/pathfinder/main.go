@@ -13,6 +13,9 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/Toms-Uluks/go-beyond-your-stack/internal/advisor"
+	"github.com/Toms-Uluks/go-beyond-your-stack/internal/app"
+	"github.com/Toms-Uluks/go-beyond-your-stack/internal/catalog"
 	"github.com/Toms-Uluks/go-beyond-your-stack/internal/httpapi"
 	"github.com/Toms-Uluks/go-beyond-your-stack/internal/skillgraph"
 	"github.com/Toms-Uluks/go-beyond-your-stack/internal/store"
@@ -29,6 +32,9 @@ func run() error {
 	addr := flag.String("addr", ":8080", "HTTP listen address")
 	skillsPath := flag.String("skills", "skills.json", "path to the skill graph JSON")
 	dataPath := flag.String("data", "pathfinder-data.json", "path to the profile data file")
+	model := flag.String("model", advisor.DefaultModel, "Claude model for the agent")
+	llmTimeout := flag.Duration("llm-timeout", 20*time.Second, "how long to wait for the LLM before falling back to rules")
+	llmOff := flag.Bool("llm-off", false, "start with the LLM switched off (rules only)")
 	flag.Parse()
 
 	log := slog.New(slog.NewTextHandler(os.Stderr, nil))
@@ -39,14 +45,35 @@ func run() error {
 	}
 	log.Info("skill graph loaded", "skills", graph.Len(), "roots", len(graph.Roots()))
 
+	cat, err := catalog.New(graph)
+	if err != nil {
+		return fmt.Errorf("catalog: %w", err)
+	}
 	profiles, err := store.Open(*dataPath)
 	if err != nil {
 		return err
 	}
 
+	// The API key comes from the environment only, never from flags or files in the repo.
+	var llm advisor.Advisor
+	if key := os.Getenv("ANTHROPIC_API_KEY"); key != "" {
+		llm = advisor.NewClaude(cat, advisor.ClaudeConfig{APIKey: key, Model: *model})
+		log.Info("agent: Claude enabled", "model", *model, "timeout", *llmTimeout)
+	} else {
+		log.Warn("agent: ANTHROPIC_API_KEY not set, answering with rules only")
+	}
+	agent := advisor.NewFallback(llm, advisor.NewRules(cat), *llmTimeout, log)
+	if *llmOff {
+		agent.SetEnabled(false)
+	}
+
+	svc := app.New(cat, profiles, agent)
+	mux := http.NewServeMux()
+	httpapi.New(svc, agent, log).Register(mux)
+
 	srv := &http.Server{
 		Addr:              *addr,
-		Handler:           httpapi.New(graph, profiles, log).Handler(),
+		Handler:           mux,
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 

@@ -1,18 +1,18 @@
 package httpapi
 
 import (
-	"errors"
 	"fmt"
 	"net/http"
 	"strconv"
 	"strings"
 
+	"github.com/Toms-Uluks/go-beyond-your-stack/internal/advisor"
+	"github.com/Toms-Uluks/go-beyond-your-stack/internal/app"
 	"github.com/Toms-Uluks/go-beyond-your-stack/internal/profile"
 	"github.com/Toms-Uluks/go-beyond-your-stack/internal/skillgraph"
-	"github.com/Toms-Uluks/go-beyond-your-stack/internal/store"
 )
 
-// skillInput lets API clients name a skill by ID or by name.
+// skillInput lets API clients name a skill by ID or by name (aliases work too).
 type skillInput struct {
 	SkillID skillgraph.ID `json:"skill_id"`
 	Skill   string        `json:"skill"`
@@ -23,74 +23,97 @@ type skillInput struct {
 func (s *Server) resolveSkill(in skillInput) (profile.SkillEntry, error) {
 	id := in.SkillID
 	if id == 0 && strings.TrimSpace(in.Skill) != "" {
-		sk, ok := s.graph.Lookup(in.Skill)
+		sk, ok := s.svc.Catalog().LookupAlias(in.Skill)
 		if !ok {
-			return profile.SkillEntry{}, fmt.Errorf("%q: %w", in.Skill, profile.ErrUnknownSkill)
+			return profile.SkillEntry{}, app.InvalidError{Err: fmt.Errorf("%q: %w", in.Skill, profile.ErrUnknownSkill)}
 		}
 		id = sk.ID
 	}
-	e := profile.SkillEntry{SkillID: id, Level: in.Level, Years: in.Years}
-	return e, profile.ValidateEntry(s.graph, e)
+	return profile.SkillEntry{SkillID: id, Level: in.Level, Years: in.Years}, nil
 }
 
-type createProfileRequest struct {
-	Name          string       `json:"name"`
-	MinutesPerDay int          `json:"minutes_per_day"`
-	Skills        []skillInput `json:"skills"`
+func (s *Server) resolveSkills(ins []skillInput) ([]profile.SkillEntry, error) {
+	out := make([]profile.SkillEntry, 0, len(ins))
+	for _, in := range ins {
+		e, err := s.resolveSkill(in)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, e)
+	}
+	return out, nil
 }
 
 func (s *Server) handleListProfiles(w http.ResponseWriter, _ *http.Request) {
-	s.writeJSON(w, http.StatusOK, nonNil(s.store.List()))
+	s.writeJSON(w, http.StatusOK, nonNil(s.svc.List()))
 }
 
 func (s *Server) handleCreateProfile(w http.ResponseWriter, r *http.Request) {
-	var req createProfileRequest
+	var req struct {
+		Name          string       `json:"name"`
+		MinutesPerDay int          `json:"minutes_per_day"`
+		Skills        []skillInput `json:"skills"`
+	}
 	if !s.decode(w, r, &req) {
 		return
 	}
-	p := profile.Profile{Name: strings.TrimSpace(req.Name), MinutesPerDay: req.MinutesPerDay}
-	if p.MinutesPerDay == 0 {
-		p.MinutesPerDay = profile.DefaultMinutesPerDay
-	}
-	for _, in := range req.Skills {
-		e, err := s.resolveSkill(in)
-		if err != nil {
-			s.writeError(w, http.StatusUnprocessableEntity, err.Error())
-			return
-		}
-		p.SetSkill(e)
-	}
-	if err := p.Validate(s.graph); err != nil {
-		s.writeError(w, http.StatusUnprocessableEntity, err.Error())
-		return
-	}
-	created, err := s.store.Create(p)
+	skills, err := s.resolveSkills(req.Skills)
 	if err != nil {
 		s.fail(w, err)
 		return
 	}
-	s.writeJSON(w, http.StatusCreated, created)
+	p, err := s.svc.Create(req.Name, req.MinutesPerDay, skills)
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
+	s.writeJSON(w, http.StatusCreated, p)
 }
 
 func (s *Server) handleGetProfile(w http.ResponseWriter, r *http.Request) {
-	p, err := s.store.Get(r.PathValue("id"))
+	v, err := s.svc.View(r.PathValue("id"))
 	if err != nil {
 		s.fail(w, err)
 		return
 	}
-	s.writeJSON(w, http.StatusOK, p)
+	s.writeJSON(w, http.StatusOK, v)
 }
 
 func (s *Server) handleDeleteProfile(w http.ResponseWriter, r *http.Request) {
-	if err := s.store.Delete(r.PathValue("id")); err != nil {
+	if err := s.svc.Delete(r.PathValue("id")); err != nil {
 		s.fail(w, err)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
 }
 
+func (s *Server) handleSetMinutes(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		MinutesPerDay int `json:"minutes_per_day"`
+	}
+	if !s.decode(w, r, &req) {
+		return
+	}
+	s.respond(w)(s.svc.SetMinutesPerDay(r.PathValue("id"), req.MinutesPerDay))
+}
+
+func (s *Server) handleSetSkills(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Skills []skillInput `json:"skills"`
+	}
+	if !s.decode(w, r, &req) {
+		return
+	}
+	entries, err := s.resolveSkills(req.Skills)
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
+	s.respond(w)(s.svc.SetSkills(r.PathValue("id"), entries))
+}
+
 func (s *Server) handlePutSkill(w http.ResponseWriter, r *http.Request) {
-	id, ok := s.skillIDParam(w, r)
+	id, ok := s.skillParam(w, r)
 	if !ok {
 		return
 	}
@@ -98,75 +121,120 @@ func (s *Server) handlePutSkill(w http.ResponseWriter, r *http.Request) {
 	if !s.decode(w, r, &in) {
 		return
 	}
-	in.SkillID, in.Skill = id, ""
-	e, err := s.resolveSkill(in)
-	if err != nil {
-		s.writeError(w, http.StatusUnprocessableEntity, err.Error())
-		return
-	}
-	s.update(w, r, func(p *profile.Profile) error {
-		p.SetSkill(e)
-		return nil
-	})
+	s.respond(w)(s.svc.SetSkill(r.PathValue("id"), profile.SkillEntry{SkillID: id, Level: in.Level, Years: in.Years}))
 }
 
 func (s *Server) handleDeleteSkill(w http.ResponseWriter, r *http.Request) {
-	id, ok := s.skillIDParam(w, r)
-	if !ok {
-		return
+	if id, ok := s.skillParam(w, r); ok {
+		s.respond(w)(s.svc.RemoveSkill(r.PathValue("id"), id))
 	}
-	s.update(w, r, func(p *profile.Profile) error {
-		p.RemoveSkill(id)
-		return nil
-	})
 }
 
-// update applies fn to the profile named in the path, validates and saves it.
-func (s *Server) update(w http.ResponseWriter, r *http.Request, fn func(*profile.Profile) error) {
-	p, err := s.store.Update(r.PathValue("id"), func(p *profile.Profile) error {
-		if err := fn(p); err != nil {
-			return err
-		}
-		return validationError{p.Validate(s.graph)}.orNil()
-	})
+func (s *Server) handleSetGoal(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Kind profile.GoalKind `json:"kind"`
+		Text string           `json:"text"`
+		Role string           `json:"role"`
+	}
+	if !s.decode(w, r, &req) {
+		return
+	}
+	if req.Role != "" {
+		s.respond(w)(s.svc.SetRole(r.PathValue("id"), req.Role))
+		return
+	}
+	res, err := s.svc.SetGoal(r.Context(), r.PathValue("id"), req.Kind, req.Text)
 	if err != nil {
 		s.fail(w, err)
 		return
 	}
-	s.writeJSON(w, http.StatusOK, p)
+	s.writeJSON(w, http.StatusOK, res)
 }
 
-func (s *Server) skillIDParam(w http.ResponseWriter, r *http.Request) (skillgraph.ID, bool) {
+func (s *Server) handleGapAdd(w http.ResponseWriter, r *http.Request) {
+	if id, ok := s.skillParam(w, r); ok {
+		s.respond(w)(s.svc.AddToGap(r.PathValue("id"), id))
+	}
+}
+
+func (s *Server) handleGapRemove(w http.ResponseWriter, r *http.Request) {
+	if id, ok := s.skillParam(w, r); ok {
+		s.respond(w)(s.svc.RemoveFromGap(r.PathValue("id"), id))
+	}
+}
+
+func (s *Server) handleGapReset(w http.ResponseWriter, r *http.Request) {
+	s.respond(w)(s.svc.ResetGap(r.PathValue("id")))
+}
+
+func (s *Server) handleStepDone(w http.ResponseWriter, r *http.Request) {
+	s.respond(w)(s.svc.CompleteStep(r.PathValue("id"), r.PathValue("step")))
+}
+
+func (s *Server) handleStepUndo(w http.ResponseWriter, r *http.Request) {
+	s.respond(w)(s.svc.UndoStep(r.PathValue("id"), r.PathValue("step")))
+}
+
+func (s *Server) handleArgue(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Message string `json:"message"`
+	}
+	if !s.decode(w, r, &req) {
+		return
+	}
+	ans, err := s.svc.Argue(r.Context(), r.PathValue("id"), req.Message)
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
+	s.writeJSON(w, http.StatusOK, ans)
+}
+
+func (s *Server) handleApplyOrder(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Order []string `json:"order"`
+	}
+	if !s.decode(w, r, &req) {
+		return
+	}
+	s.respond(w)(s.svc.ApplyOrder(r.PathValue("id"), req.Order))
+}
+
+func (s *Server) handleResetOrder(w http.ResponseWriter, r *http.Request) {
+	s.respond(w)(s.svc.ResetOrder(r.PathValue("id")))
+}
+
+func (s *Server) handleImportText(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Text string `json:"text"`
+	}
+	if !s.decode(w, r, &req) {
+		return
+	}
+	ans, err := s.svc.ExtractSkills(r.Context(), advisor.ExtractRequest{Text: req.Text})
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
+	s.writeJSON(w, http.StatusOK, ans)
+}
+
+// respond writes a Change or an error. Use as s.respond(w)(s.svc.Something(...)).
+func (s *Server) respond(w http.ResponseWriter) func(app.Change, error) {
+	return func(ch app.Change, err error) {
+		if err != nil {
+			s.fail(w, err)
+			return
+		}
+		s.writeJSON(w, http.StatusOK, ch)
+	}
+}
+
+func (s *Server) skillParam(w http.ResponseWriter, r *http.Request) (skillgraph.ID, bool) {
 	n, err := strconv.Atoi(r.PathValue("skill"))
 	if err != nil {
 		s.writeError(w, http.StatusBadRequest, "skill id must be a number")
 		return 0, false
 	}
 	return skillgraph.ID(n), true
-}
-
-// validationError marks errors that are the client's fault (HTTP 422).
-type validationError struct{ err error }
-
-func (v validationError) Error() string { return v.err.Error() }
-func (v validationError) Unwrap() error { return v.err }
-func (v validationError) orNil() error {
-	if v.err == nil {
-		return nil
-	}
-	return v
-}
-
-// fail maps domain errors to HTTP status codes.
-func (s *Server) fail(w http.ResponseWriter, err error) {
-	var ve validationError
-	switch {
-	case errors.Is(err, store.ErrNotFound):
-		s.writeError(w, http.StatusNotFound, err.Error())
-	case errors.As(err, &ve):
-		s.writeError(w, http.StatusUnprocessableEntity, err.Error())
-	default:
-		s.log.Error("request failed", "err", err)
-		s.writeError(w, http.StatusInternalServerError, "internal error")
-	}
 }
