@@ -1,0 +1,51 @@
+{{define "head"}}<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{.Title}}</title>
+<link rel="stylesheet" href="/static/app.css">
+<script src="/static/htmx-2.0.11.min.js" defer></script>
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="/"><span class="mark" aria-hidden="true">↗</span> Pathfinder</a>
+  <div class="top-right">
+    {{if .Demo}}
+    <div class="clock{{if .Shifted}} shifted{{end}}" title="Demo controls: move time forward to see missed days">
+      <span>Today: <strong>{{date .Now}}</strong></span>
+      <form method="post" action="/clock" hx-post="/clock"><input type="hidden" name="days" value="1"><button class="ghost small">+1 day</button></form>
+      <form method="post" action="/clock" hx-post="/clock"><input type="hidden" name="days" value="3"><button class="ghost small">+3 days</button></form>
+      {{if .Shifted}}<form method="post" action="/clock" hx-post="/clock"><input type="hidden" name="days" value="0"><button class="ghost small">reset</button></form>{{end}}
+    </div>
+    {{end}}
+    <div id="agent">{{template "agent" .Agent}}</div>
+  </div>
+</header>
+{{end}}
+
+{{define "foot"}}
+<footer class="foot">Pathfinder · learning paths beyond your stack · built in Go</footer>
+</body>
+</html>
+{{end}}
+
+{{define "agent"}}
+<form class="agent {{if .Enabled}}on{{else}}off{{end}}" method="post" action="/agent" hx-post="/agent" hx-target="#agent">
+  {{if .Configured}}
+    <input type="hidden" name="enabled" value="{{if .Enabled}}false{{else}}true{{end}}">
+    <span class="dot" aria-hidden="true"></span>
+    <span>Agent: <strong>{{if .Enabled}}Claude{{else}}rules only{{end}}</strong></span>
+    <button class="ghost small" title="{{if .Enabled}}Simulate an LLM outage{{else}}Use Claude again{{end}}">{{if .Enabled}}Simulate outage{{else}}Reconnect{{end}}</button>
+  {{else}}
+    <span class="dot" aria-hidden="true"></span>
+    <span>Agent: <strong>rules only</strong> <small>(no ANTHROPIC_API_KEY)</small></span>
+  {{end}}
+</form>
+{{end}}
+
+{{define "source"}}{{/* . is advisor.Meta */}}
+<span class="source {{.Source}}" title="{{if .FallbackReason}}Fell back to rules: {{.FallbackReason}}{{end}}">
+  {{if eq .Source "claude"}}✦ Claude{{else}}⚙ Rules{{if .FallbackReason}} · {{.FallbackReason}}{{end}}{{end}}
+</span>
+{{end}}

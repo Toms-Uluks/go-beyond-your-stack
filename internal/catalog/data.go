@@ -247,7 +247,7 @@ var templateData = map[string]stepTemplates{
 	},
 	"tool": {
 		Full: []stepSpec{
-			{Key: "install", Title: "Install {skill} and do the official quick start", Minutes: 20, Kind: "do"},
+			{Key: "install", Title: "Get {skill} running: the official quick start", Minutes: 20, Kind: "do"},
 			{Key: "daily", Title: "The {skill} commands you will use daily", Minutes: 20, Kind: "read"},
 			{Key: "apply", Title: "Use {skill} on a small project of yours", Minutes: 20, Kind: "build"},
 		},
@@ -293,6 +293,14 @@ var curatedData = map[string]stepTemplates{
 			{Key: "dockerfile", Title: "Write a Dockerfile for a small app", Minutes: 20, Kind: "do"},
 			{Key: "multistage", Title: "Multi-stage builds and image size", Minutes: 20, Kind: "read"},
 			{Key: "compose", Title: "App plus database with Docker Compose", Minutes: 20, Kind: "build"},
+		},
+	},
+	"Linux": {
+		Full: []stepSpec{
+			{Key: "shell", Title: "Get a Linux shell (WSL, a VM or docker run -it ubuntu)", Minutes: 15, Kind: "do"},
+			{Key: "files", Title: "Files, permissions and the filesystem layout", Minutes: 20, Kind: "do"},
+			{Key: "processes", Title: "Processes, signals and environment variables", Minutes: 20, Kind: "read"},
+			{Key: "services", Title: "Services, logs and basic networking (systemctl, journalctl, ss)", Minutes: 20, Kind: "do"},
 		},
 	},
 	"PostgreSQL": {

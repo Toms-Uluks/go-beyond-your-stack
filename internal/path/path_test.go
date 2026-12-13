@@ -240,7 +240,7 @@ func TestCompare(t *testing.T) {
 	prof := f.laravelDev()
 	before := f.build(prof)
 	prof.MarkDone("golang/map", time.Now())
-	prof.MarkDone("linux/install", time.Now())
+	prof.MarkDone("linux/shell", time.Now())
 
 	// Drop Kubernetes from the goal and learn Redis instead.
 	prof.RemoveFromGap(f.id("Kubernetes"))

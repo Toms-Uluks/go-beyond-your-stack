@@ -1,0 +1,245 @@
+{{define "boardpage"}}{{template "head" .}}
+<main id="board" class="board-wrap">{{template "board" .}}</main>
+{{template "foot" .}}{{end}}
+
+{{define "board"}}{{$p := .View.Profile}}{{$id := $p.ID}}
+<div class="board" id="board-inner">
+  <div class="board-head">
+    <h1>{{$p.Name}}</h1>
+    <form method="post" action="/p/{{$id}}/delete" hx-post="/p/{{$id}}/delete" hx-confirm="Delete this profile?">
+      <button class="ghost small danger">Delete profile</button>
+    </form>
+  </div>
+
+  {{template "flash" .}}
+
+  <div class="cols">
+  <div class="col">
+
+  <!-- 1. Skill profile -->
+  <section class="card" id="profile">
+    <h2><span class="num">1</span> Skill profile</h2>
+    {{if $p.Skills}}
+    <table class="skills">
+      <thead><tr><th>Skill</th><th>Level</th><th>Years</th><th></th></tr></thead>
+      <tbody>
+      {{range $p.Skills}}
+        <tr>
+          <td>{{skillName .SkillID}}</td>
+          <td>{{$lvl := .Level}}<span class="dots" title="level {{$lvl}} of 5">{{range levels}}<i class="{{if le . $lvl}}on{{end}}"></i>{{end}}</span> {{levelLabel $lvl}}</td>
+          <td>{{.Years}}</td>
+          <td><form method="post" action="/p/{{$id}}/skills/{{.SkillID}}/remove" hx-post="/p/{{$id}}/skills/{{.SkillID}}/remove" hx-target="#board">
+            <button class="ghost small" aria-label="Remove {{skillName .SkillID}}">×</button></form></td>
+        </tr>
+      {{end}}
+      </tbody>
+    </table>
+    {{else}}<p class="muted">No skills yet. Add them below, or import them from a CV.</p>{{end}}
+
+    <form class="row" method="post" action="/p/{{$id}}/skills" hx-post="/p/{{$id}}/skills" hx-target="#board">
+      <input name="skill" list="skill-names" placeholder="Skill, e.g. Laravel" required aria-label="Skill">
+      <select name="level" aria-label="Level">{{range levels}}<option value="{{.}}" {{if eq . 3}}selected{{end}}>{{.}} · {{levelLabel .}}</option>{{end}}</select>
+      <input name="years" type="number" min="0" max="60" step="0.5" value="1" aria-label="Years" class="years">
+      <button>Add / update</button>
+    </form>
+
+    <form class="row minutes" method="post" action="/p/{{$id}}/minutes" hx-post="/p/{{$id}}/minutes" hx-target="#board">
+      <label>Daily budget
+        <select name="minutes" onchange="this.form.requestSubmit()">
+          <option value="10" {{if eq $p.MinutesPerDay 10}}selected{{end}}>10 min</option>
+          <option value="15" {{if eq $p.MinutesPerDay 15}}selected{{end}}>15 min</option>
+          <option value="20" {{if eq $p.MinutesPerDay 20}}selected{{end}}>20 min</option>
+          <option value="30" {{if eq $p.MinutesPerDay 30}}selected{{end}}>30 min</option>
+          <option value="45" {{if eq $p.MinutesPerDay 45}}selected{{end}}>45 min</option>
+          <option value="60" {{if eq $p.MinutesPerDay 60}}selected{{end}}>60 min</option>
+        </select>
+      </label>
+      <noscript><button class="small">Save</button></noscript>
+    </form>
+
+    <details class="import">
+      <summary>Import skills from a CV, LinkedIn PDF or portfolio</summary>
+      <p class="muted small">The agent suggests skills with levels and evidence. Nothing is saved until you review it.</p>
+      <form class="stack" method="post" action="/p/{{$id}}/import/text" hx-post="/p/{{$id}}/import/text" hx-target="#import-result" hx-indicator="#import-spin">
+        <textarea name="text" rows="4" placeholder="Paste your CV or LinkedIn 'About' and experience…" maxlength="100000"></textarea>
+        <button class="secondary">Read pasted text</button>
+      </form>
+      <form class="row" method="post" action="/p/{{$id}}/import/pdf" enctype="multipart/form-data" hx-post="/p/{{$id}}/import/pdf" hx-encoding="multipart/form-data" hx-target="#import-result" hx-indicator="#import-spin">
+        <input type="file" name="file" accept="application/pdf" aria-label="CV or LinkedIn PDF">
+        <button class="secondary">Read PDF</button>
+      </form>
+      <form class="row" method="post" action="/p/{{$id}}/import/url" hx-post="/p/{{$id}}/import/url" hx-target="#import-result" hx-indicator="#import-spin">
+        <input type="url" name="url" placeholder="https://your-portfolio.dev" aria-label="Portfolio URL">
+        <button class="secondary">Read page</button>
+      </form>
+      <p class="muted small">LinkedIn: open your profile → More → Save to PDF, then upload it here.</p>
+      <span id="import-spin" class="spin htmx-indicator">Reading…</span>
+      <div id="import-result"></div>
+    </details>
+  </section>
+
+  <!-- 2. Goal -->
+  <section class="card" id="goal">
+    <h2><span class="num">2</span> Goal</h2>
+    {{if $p.Goal.Text}}
+      <p class="goal-now"><span class="pill">{{$p.Goal.Kind}}</span> <strong>{{$p.Goal.Text}}</strong>
+        <span class="muted small">· mapped by {{$p.Goal.Source}}</span></p>
+      {{with .Goal}}
+        <p class="agent-note">{{template "source" .Meta}} {{.Summary}}
+          {{if .Unmapped}}<br><span class="muted small">Not in the skill graph, left out: {{range $i, $u := .Unmapped}}{{if $i}}, {{end}}{{$u}}{{end}}</span>{{end}}</p>
+      {{end}}
+    {{else}}<p class="muted">Where are you heading? A role, a project or a new stack.</p>{{end}}
+
+    <form class="stack" method="post" action="/p/{{$id}}/goal" hx-post="/p/{{$id}}/goal" hx-target="#board" hx-indicator="#goal-spin">
+      <div class="seg" role="radiogroup" aria-label="Goal type">
+        <label><input type="radio" name="kind" value="role" {{if or (eq $p.Goal.Kind "role") (not $p.Goal.Kind)}}checked{{end}}> Role</label>
+        <label><input type="radio" name="kind" value="project" {{if eq $p.Goal.Kind "project"}}checked{{end}}> Project</label>
+        <label><input type="radio" name="kind" value="stack" {{if eq $p.Goal.Kind "stack"}}checked{{end}}> New stack</label>
+      </div>
+      <input name="text" required maxlength="300" placeholder="e.g. Go backend developer · a CLI in Go with Postgres · Kotlin" value="{{$p.Goal.Text}}" aria-label="Goal">
+      <button>Map goal with the agent <span id="goal-spin" class="spin htmx-indicator">…</span></button>
+    </form>
+    <form class="row" method="post" action="/p/{{$id}}/role" hx-post="/p/{{$id}}/role" hx-target="#board">
+      <select name="role" aria-label="Pick a role">{{range .Roles}}<option value="{{.Key}}">{{.Name}}</option>{{end}}</select>
+      <button class="secondary">Use a preset role</button>
+    </form>
+  </section>
+
+  <!-- 3. Gap -->
+  <section class="card" id="gap">
+    <h2><span class="num">3</span> Gap analysis</h2>
+    {{if not .View.Gap.Items}}<p class="muted">Set a goal to see what's missing.</p>{{end}}
+    {{$gap := .View.Gap}}
+    {{range statusOrder}}{{$items := itemsWith $gap .}}{{if $items}}
+      <h3 class="status-h {{.}}">{{statusLabel .}} <span class="count">{{len $items}}</span></h3>
+      <ul class="gap-list">
+      {{range $items}}
+        <li class="gap-item {{.Status}}">
+          <div class="gi-main"><strong>{{.Name}}</strong>
+            {{if eq .Origin "prerequisite"}}<span class="pill subtle">prerequisite</span>{{end}}
+            {{if eq .Origin "added"}}<span class="pill subtle">added by you</span>{{end}}
+            <div class="muted small">{{.Reason}}</div></div>
+          {{if canRemove .}}<form method="post" action="/p/{{$id}}/gap/{{.SkillID}}/remove" hx-post="/p/{{$id}}/gap/{{.SkillID}}/remove" hx-target="#board">
+            <button class="ghost small" title="Leave {{.Name}} out of my goal">remove</button></form>{{end}}
+        </li>
+      {{end}}
+      </ul>
+    {{end}}{{end}}
+    {{if $gap.Removed}}
+      <div class="muted small">Left out by you:
+      {{range $gap.Removed}}<form class="inline" method="post" action="/p/{{$id}}/gap/{{.}}/add" hx-post="/p/{{$id}}/gap/{{.}}/add" hx-target="#board">
+        <button class="ghost small" title="Put it back">{{skillName .}} ↺</button></form>{{end}}</div>
+    {{end}}
+    {{if $p.Goal.Text}}
+    <form class="row" method="post" action="/p/{{$id}}/gap/add" hx-post="/p/{{$id}}/gap/add" hx-target="#board">
+      <input name="skill" list="skill-names" placeholder="Also learn…" required aria-label="Skill to add">
+      <button class="secondary">Add to gap</button>
+    </form>
+    {{if or $p.Added $p.Removed}}<form method="post" action="/p/{{$id}}/gap/reset" hx-post="/p/{{$id}}/gap/reset" hx-target="#board"><button class="ghost small">Reset my gap edits</button></form>{{end}}
+    {{end}}
+  </section>
+
+  </div>
+  <div class="col">
+
+  <!-- 4. Progress -->
+  {{$pr := .View.Progress}}
+  <section class="card today" id="today">
+    <h2><span class="num">4</span> Today</h2>
+    {{if .View.Path.Steps}}
+      <div class="progress" role="progressbar" aria-valuenow="{{$pr.Percent}}" aria-valuemin="0" aria-valuemax="100">
+        <div class="bar" style="width: {{$pr.Percent}}%"></div></div>
+      <p class="progress-meta"><strong>{{$pr.Done}}/{{$pr.Total}}</strong> steps · {{hours $pr.RemainingMinutes}} left
+        {{if not $pr.Complete}}· finish <strong>{{date $pr.FinishBy}}</strong>{{end}}</p>
+    {{end}}
+    <p class="message{{if ge $pr.MissedDays 1}} warn{{end}}">{{$pr.Message}}</p>
+
+    {{with $pr.Recap}}
+      <div class="step recap"><span class="kind">recap</span><div><strong>{{.Title}}</strong><div class="muted small">{{.Minutes}} min · a quick look back before moving on</div></div></div>
+    {{end}}
+    {{range $pr.Today}}
+      <div class="step next">
+        <span class="kind {{.Kind}}">{{.Kind}}</span>
+        <div class="step-body"><strong>{{.Title}}</strong>
+          <div class="muted small">{{.SkillName}} · {{.Minutes}} min{{if .Resource}} · <a href="{{.Resource}}" target="_blank" rel="noopener noreferrer">resource ↗</a>{{end}}</div></div>
+        <form method="post" action="/p/{{$id}}/done" hx-post="/p/{{$id}}/done" hx-target="#board">
+          <input type="hidden" name="step" value="{{.ID}}"><button class="small">Done ✓</button></form>
+      </div>
+    {{end}}
+    {{range $pr.DoneToday}}
+      <div class="step done">
+        <span class="kind">done</span><div class="step-body"><s>{{.Title}}</s></div>
+        <form method="post" action="/p/{{$id}}/undo" hx-post="/p/{{$id}}/undo" hx-target="#board">
+          <input type="hidden" name="step" value="{{.ID}}"><button class="ghost small">undo</button></form>
+      </div>
+    {{end}}
+  </section>
+
+  <!-- 5. Path -->
+  <section class="card" id="path">
+    <h2><span class="num">5</span> Learning path
+      {{if .View.Path.Steps}}<span class="muted small">· {{len .View.Path.Steps}} steps · {{hours .View.Path.Minutes}}</span>{{end}}</h2>
+    {{if .View.Path.Custom}}
+      <div class="custom-note">Your custom order is on.
+        <form class="inline" method="post" action="/p/{{$id}}/order/reset" hx-post="/p/{{$id}}/order/reset" hx-target="#board"><button class="ghost small">Back to the default order</button></form></div>
+    {{end}}
+    {{if not .View.Path.Steps}}<p class="muted">{{if .View.Gap.Items}}Nothing to learn: you have every skill this goal needs.{{else}}Your path appears here once you set a goal.{{end}}</p>{{end}}
+    <ol class="groups">
+    {{range groups .View.Path $p}}
+      <li class="group">
+        <details {{if lt .Done (stepCount .Steps)}}open{{end}}>
+          <summary><strong>{{.SkillName}}</strong> <span class="pill mode-{{.Mode}}">{{.Mode}}</span>
+            <span class="muted small">{{.Done}}/{{len .Steps}} · {{.Minutes}} min</span></summary>
+          <p class="muted small why">{{.Why}}</p>
+          <ul class="steps">
+          {{range .Steps}}{{$done := isDone $p .ID}}
+            <li class="{{if $done}}is-done{{end}}">
+              <form method="post" action="/p/{{$id}}/{{if $done}}undo{{else}}done{{end}}" hx-post="/p/{{$id}}/{{if $done}}undo{{else}}done{{end}}" hx-target="#board">
+                <input type="hidden" name="step" value="{{.ID}}">
+                <button class="check" aria-label="{{if $done}}Mark not done{{else}}Mark done{{end}}: {{.Title}}">{{if $done}}✓{{end}}</button>
+              </form>
+              <span class="title">{{.Title}}</span>
+              <span class="muted small">{{.Minutes}}m</span>
+              {{if .Resource}}<a class="small" href="{{.Resource}}" target="_blank" rel="noopener noreferrer">↗</a>{{end}}
+            </li>
+          {{end}}
+          </ul>
+        </details>
+      </li>
+    {{end}}
+    </ol>
+  </section>
+
+  <!-- 6. Agent -->
+  <section class="card arguer" id="argue">
+    <h2><span class="num">6</span> Argue with the order</h2>
+    <p class="muted small">Push back: "Docker before Go", "start with Kubernetes", "why is Linux first?". The agent argues;
+      a code check makes sure prerequisites still hold.</p>
+    <form class="row" method="post" action="/p/{{$id}}/argue" hx-post="/p/{{$id}}/argue" hx-target="#argue-reply" hx-indicator="#argue-spin">
+      <input name="message" required maxlength="1000" placeholder="I'd rather learn Docker before Go" aria-label="Your argument" {{if not .View.Path.Steps}}disabled{{end}}>
+      <button {{if not .View.Path.Steps}}disabled{{end}}>Argue <span id="argue-spin" class="spin htmx-indicator">…</span></button>
+    </form>
+    <div id="argue-reply"></div>
+  </section>
+
+  </div>
+  </div>
+
+  <datalist id="skill-names">{{range .Skills}}<option value="{{.Name}}">{{end}}</datalist>
+</div>
+{{end}}
+
+{{define "flash"}}
+{{if .Flash.Error}}<p class="flash error" role="alert">{{.Flash.Error}}</p>{{end}}
+{{with .Flash.Diff}}
+  <div class="flash diff" role="status">
+    <strong>Your path changed.</strong>
+    {{if .Added}}<span class="plus">+{{len .Added}} steps</span>{{end}}
+    {{if .Dropped}}<span class="minus">−{{len .Dropped}} steps</span>{{end}}
+    {{if .Reordered}}<span>reordered</span>{{end}}
+    {{if .DoneKept}}<span>· {{.DoneKept}} finished step{{if gt .DoneKept 1}}s{{end}} kept</span>{{end}}
+    {{if .DoneLost}}<span class="minus">· {{len .DoneLost}} finished step{{if gt (len .DoneLost) 1}}s are{{else}} is{{end}} no longer needed</span>{{end}}
+    {{if and .NextAfter (ne .NextBefore .NextAfter)}}<div class="small">Next up is now <strong>{{.NextAfter}}</strong>{{if .NextBefore}} (was {{.NextBefore}}){{end}}.</div>{{end}}
+  </div>
+{{end}}
+{{end}}

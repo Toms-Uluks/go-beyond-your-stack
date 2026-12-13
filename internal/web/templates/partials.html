@@ -1,0 +1,46 @@
+{{define "argue-reply"}}
+{{if .Error}}<p class="flash error" role="alert">{{.Error}}</p>{{end}}
+{{with .Answer}}
+<div class="reply decision-{{.Decision}}">
+  <div class="reply-head">
+    <span class="verdict">{{if eq .Decision "accept"}}Agreed{{else if eq .Decision "reject"}}Pushing back{{else if eq .Decision "refuse"}}Not possible{{else}}Explaining{{end}}</span>
+    {{template "source" .Meta}}
+  </div>
+  <p class="you">You: “{{$.Message}}”</p>
+  <p class="says">{{.Reply}}</p>
+  {{if .Applicable}}
+  <form method="post" action="/p/{{$.ProfileID}}/order" hx-post="/p/{{$.ProfileID}}/order" hx-target="#board">
+    <input type="hidden" name="order" value="{{$.OrderJSON}}">
+    <button class="{{if eq .Decision "reject"}}secondary{{end}}">{{if eq .Decision "reject"}}Do it my way anyway{{else}}Apply this order{{end}}</button>
+  </form>
+  {{end}}
+</div>
+{{end}}
+{{end}}
+
+{{define "import-review"}}
+{{if .Error}}<p class="flash error" role="alert">{{.Error}}</p>{{end}}
+{{with .Answer}}
+<form class="review" method="post" action="/p/{{$.ProfileID}}/import/apply" hx-post="/p/{{$.ProfileID}}/import/apply" hx-target="#board">
+  <div class="reply-head"><strong>Review before saving</strong> {{template "source" .Meta}}</div>
+  {{if not .Suggestions}}<p class="muted">No skills from the skill graph found.</p>{{end}}
+  {{if and .Suggestions (eq .Meta.Source "rules")}}<p class="muted small">Rules can find skill names but not levels; set them yourself.</p>{{end}}
+  <table class="skills">
+    <thead><tr><th></th><th>Skill</th><th>Level</th><th>Years</th><th>Evidence</th></tr></thead>
+    <tbody>
+    {{range .Suggestions}}{{$known := index $.Known .SkillID}}
+      <tr>
+        <td><input type="checkbox" name="skill" value="{{.SkillID}}" {{if not $known.SkillID}}checked{{end}} aria-label="Keep {{.Name}}"></td>
+        <td>{{.Name}}{{if $known.SkillID}}<div class="muted small">you have it at {{$known.Level}}</div>{{end}}</td>
+        <td><select name="level_{{.SkillID}}" aria-label="Level for {{.Name}}">{{$lvl := suggestedLevel .}}{{range levels}}<option value="{{.}}" {{if eq . $lvl}}selected{{end}}>{{.}}</option>{{end}}</select></td>
+        <td><input class="years" type="number" name="years_{{.SkillID}}" min="0" max="60" step="0.5" value="{{.Years}}" aria-label="Years for {{.Name}}"></td>
+        <td class="evidence">{{if .Evidence}}“{{.Evidence}}”{{end}}</td>
+      </tr>
+    {{end}}
+    </tbody>
+  </table>
+  {{if .Unmapped}}<p class="muted small">Also mentioned, not in the skill graph: {{range $i, $u := .Unmapped}}{{if $i}}, {{end}}{{$u}}{{end}}</p>{{end}}
+  {{if .Suggestions}}<button>Save selected skills</button>{{end}}
+</form>
+{{end}}
+{{end}}

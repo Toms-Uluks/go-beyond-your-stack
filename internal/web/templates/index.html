@@ -1,0 +1,42 @@
+{{define "index"}}{{template "head" .}}
+<main class="index">
+  <section class="hero">
+    <h1>Learn the next stack in 20 minutes a day.</h1>
+    <p>Tell Pathfinder what you know and where you're going. It skips what you already know from another language,
+       orders the rest so foundations come first, and lets you argue with it about the order.</p>
+  </section>
+
+  {{if .Flash.Error}}<p class="flash error" role="alert">{{.Flash.Error}}</p>{{end}}
+
+  <div class="index-grid">
+    <section class="card">
+      <h2>Start a profile</h2>
+      <form method="post" action="/profiles" class="stack">
+        <label>Your name <input name="name" required maxlength="80" placeholder="Ada"></label>
+        <label>Minutes a day
+          <select name="minutes">
+            <option value="15">15</option><option value="20" selected>20 (before standup)</option>
+            <option value="30">30</option><option value="45">45</option><option value="60">60</option>
+          </select>
+        </label>
+        <button>Create</button>
+      </form>
+      <form method="post" action="/demo" class="demo-form">
+        <button class="secondary">Or load the demo: a Laravel developer heading for Go</button>
+      </form>
+    </section>
+
+    <section class="card">
+      <h2>Profiles</h2>
+      {{if .Profiles}}
+      <ul class="profiles">
+        {{range .Profiles}}
+        <li><a href="/p/{{.ID}}">{{.Name}}</a>
+          <span class="muted">{{if .Goal.Text}}→ {{.Goal.Text}}{{else}}no goal yet{{end}} · {{len .Skills}} skills</span></li>
+        {{end}}
+      </ul>
+      {{else}}<p class="muted">None yet.</p>{{end}}
+    </section>
+  </div>
+</main>
+{{template "foot" .}}{{end}}

@@ -220,6 +220,30 @@ Copy the block below once per decision.
 - **Commits:** see `git log --grep="Decision: D7"`
 - **Looking back:**
 
+### D8. Server-rendered UI with html/template and htmx, embedded in the binary
+
+- **When:** day 5
+- **Area:** interface
+- **Context:** the demo has to show all five capabilities on screen in three minutes, and the
+  failure handling of the agent. A JSON API alone is hard to watch.
+- **Options considered:** a React or Vue frontend calling the JSON API; plain server-rendered
+  pages with full reloads; server-rendered pages with htmx swapping parts in place.
+- **Choice:** `html/template` pages with htmx 2 (embedded with `go:embed`, so the app works
+  offline and ships as one binary). Every form posts to a real URL and redirects without
+  JavaScript; htmx only makes it faster. The UI and the JSON API call the same `app.Service`.
+  The board is numbered 1–6 to match the capabilities in the brief. The agent badge in the
+  header shows Claude or rules and has a "Simulate outage" switch; every agent answer shows
+  whether Claude or rules wrote it and why. Demo controls move the clock forward to show missed
+  days. A same-origin check rejects cross-site form posts.
+- **Why:** no second toolchain, no JS build, and the templates are checked by tests (they are
+  parsed at startup and each flow is driven through the real handlers). Trade-off: less
+  interactivity than a SPA (no drag-and-drop reordering; arguing is how you reorder).
+- **Agent's role:** the agent built the UI and then checked it with Playwright screenshots against
+  a fake Anthropic server. That caught two layout bugs (a form inside a paragraph, misaligned
+  buttons) and a clumsy generic step title ("Install Linux"), fixed with curated Linux steps.
+- **Commits:** see `git log --grep="Decision: D8"`
+- **Looking back:**
+
 ## Anything else
 
 Optional: known limitations, shortcuts you took because of the five-day window, or what you'd build next.
