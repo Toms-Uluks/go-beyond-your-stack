@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"io"
 	"log/slog"
+	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
@@ -14,6 +15,7 @@ import (
 	"github.com/Toms-Uluks/go-beyond-your-stack/internal/advisor"
 	"github.com/Toms-Uluks/go-beyond-your-stack/internal/app"
 	"github.com/Toms-Uluks/go-beyond-your-stack/internal/catalog"
+	"github.com/Toms-Uluks/go-beyond-your-stack/internal/importer"
 	"github.com/Toms-Uluks/go-beyond-your-stack/internal/skillgraph"
 	"github.com/Toms-Uluks/go-beyond-your-stack/internal/store"
 )
@@ -34,7 +36,7 @@ func newTestServer(t *testing.T) http.Handler {
 	}
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
 	fb := advisor.NewFallback(nil, advisor.NewRules(cat), time.Second, log)
-	return New(app.New(cat, st, fb), fb, log).Handler()
+	return New(app.New(cat, st, fb, importer.NewFetcher()), fb, log).Handler()
 }
 
 func do(t *testing.T, h http.Handler, method, path, body string) *httptest.ResponseRecorder {
@@ -140,5 +142,46 @@ func TestArgueApplyOrder(t *testing.T) {
 	rec = do(t, h, http.MethodDelete, base+"/order", "")
 	if !strings.Contains(rec.Body.String(), `"custom":false`) {
 		t.Fatalf("reset order: %.300s", rec.Body)
+	}
+}
+
+func TestImportEndpoints(t *testing.T) {
+	h := newTestServer(t)
+	tests := []struct {
+		name, path, ctype, body string
+		wantStatus              int
+		wantBody                string
+	}{
+		{"url to private address is refused", "/api/import/url", "application/json", `{"url":"http://127.0.0.1:1/admin"}`, http.StatusUnprocessableEntity, "private network"},
+		{"url must be http", "/api/import/url", "application/json", `{"url":"file:///etc/passwd"}`, http.StatusUnprocessableEntity, "http://"},
+		{"pdf missing file", "/api/import/pdf", "multipart/form-data; boundary=x", "--x--\r\n", http.StatusBadRequest, "upload a PDF"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			req := httptest.NewRequest(http.MethodPost, tt.path, strings.NewReader(tt.body))
+			req.Header.Set("Content-Type", tt.ctype)
+			rec := httptest.NewRecorder()
+			h.ServeHTTP(rec, req)
+			if rec.Code != tt.wantStatus || !strings.Contains(rec.Body.String(), tt.wantBody) {
+				t.Fatalf("%d %s, want %d containing %q", rec.Code, rec.Body, tt.wantStatus, tt.wantBody)
+			}
+		})
+	}
+}
+
+func TestImportPDFWithoutLLM(t *testing.T) {
+	h := newTestServer(t)
+	var buf strings.Builder
+	mw := multipart.NewWriter(&buf)
+	fw, _ := mw.CreateFormFile("file", "cv.pdf")
+	_, _ = fw.Write([]byte("%PDF-1.7\nfake"))
+	_ = mw.Close()
+
+	req := httptest.NewRequest(http.MethodPost, "/api/import/pdf", strings.NewReader(buf.String()))
+	req.Header.Set("Content-Type", mw.FormDataContentType())
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if rec.Code != http.StatusUnprocessableEntity || !strings.Contains(rec.Body.String(), "paste the text instead") {
+		t.Fatalf("%d %s", rec.Code, rec.Body)
 	}
 }

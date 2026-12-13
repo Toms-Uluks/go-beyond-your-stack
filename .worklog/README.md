@@ -194,6 +194,32 @@ Copy the block below once per decision.
 - **Commits:** see `git log --grep="Decision: D6"`
 - **Looking back:**
 
+### D7. Import skills from a CV, a LinkedIn PDF or a portfolio URL, always behind a review step
+
+- **When:** day 4
+- **Area:** interface, security
+- **Context:** typing in every skill is tedious. I wanted the agent to read a CV, a LinkedIn
+  profile or a portfolio site. LinkedIn profiles sit behind a login, and its terms forbid
+  scraping.
+- **Options considered:** scrape LinkedIn by URL; accept only pasted text; accept pasted text, a
+  PDF upload (CV or LinkedIn's own "Save to PDF" export) and a portfolio URL, with the agent's
+  results shown for review before anything is saved.
+- **Choice:** the last one. PDFs go to Claude as a document block (no PDF library); without the
+  LLM, the app says to paste the text instead. Portfolio pages are fetched by an SSRF-safe
+  fetcher: http(s) only, no credentials in URLs, the private/loopback/link-local/CGNAT check runs
+  on the dialled IP (so redirects and DNS tricks are covered), proxies off, 10s and 2 MB caps,
+  HTML or text only. Import endpoints only return suggestions; saving goes through the normal
+  skills endpoint after the developer reviews them. Raw documents are never stored.
+- **Why:** the review step means a wrong or manipulated extraction (prompt injection in a CV) can't
+  quietly change the profile. Fetching URLs server-side is the classic SSRF hole, so it is closed
+  at the dial level, not by checking the hostname. Trade-off: no scanned-image PDFs without the
+  LLM, and pages built with JavaScript come back thin.
+- **Agent's role:** I suggested the LinkedIn/CV/portfolio import; the agent pointed out that
+  LinkedIn needs the PDF export, not a URL, and wrote the fetcher with tests for private
+  addresses (including the cloud metadata IP), redirects loops, size and content type.
+- **Commits:** see `git log --grep="Decision: D7"`
+- **Looking back:**
+
 ## Anything else
 
 Optional: known limitations, shortcuts you took because of the five-day window, or what you'd build next.

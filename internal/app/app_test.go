@@ -13,6 +13,7 @@ import (
 
 	"github.com/Toms-Uluks/go-beyond-your-stack/internal/advisor"
 	"github.com/Toms-Uluks/go-beyond-your-stack/internal/catalog"
+	"github.com/Toms-Uluks/go-beyond-your-stack/internal/importer"
 	"github.com/Toms-Uluks/go-beyond-your-stack/internal/path"
 	"github.com/Toms-Uluks/go-beyond-your-stack/internal/profile"
 	"github.com/Toms-Uluks/go-beyond-your-stack/internal/skillgraph"
@@ -40,7 +41,7 @@ func newFixture(t *testing.T) fixture {
 		t.Fatal(err)
 	}
 	adv := advisor.NewFallback(nil, advisor.NewRules(cat), time.Second, slog.New(slog.NewTextHandler(io.Discard, nil)))
-	svc := New(cat, st, adv)
+	svc := New(cat, st, adv, importer.NewFetcher())
 	now := time.Date(2026, 12, 7, 8, 30, 0, 0, time.UTC)
 	svc.SetClock(func() time.Time { return now })
 	return fixture{svc: svc, now: &now, id: func(n string) skillgraph.ID {

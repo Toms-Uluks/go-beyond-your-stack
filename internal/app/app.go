@@ -15,6 +15,7 @@ import (
 	"github.com/Toms-Uluks/go-beyond-your-stack/internal/advisor"
 	"github.com/Toms-Uluks/go-beyond-your-stack/internal/catalog"
 	"github.com/Toms-Uluks/go-beyond-your-stack/internal/gap"
+	"github.com/Toms-Uluks/go-beyond-your-stack/internal/importer"
 	"github.com/Toms-Uluks/go-beyond-your-stack/internal/path"
 	"github.com/Toms-Uluks/go-beyond-your-stack/internal/profile"
 	"github.com/Toms-Uluks/go-beyond-your-stack/internal/skillgraph"
@@ -39,17 +40,23 @@ func invalid(format string, args ...any) error {
 	return InvalidError{fmt.Errorf(format, args...)}
 }
 
+// PageFetcher downloads a web page as text.
+type PageFetcher interface {
+	FetchText(ctx context.Context, url string) (string, error)
+}
+
 // Service runs Pathfinder's use cases.
 type Service struct {
-	cat   *catalog.Catalog
-	store Store
-	adv   advisor.Advisor
-	now   func() time.Time
+	cat     *catalog.Catalog
+	store   Store
+	adv     advisor.Advisor
+	fetcher PageFetcher
+	now     func() time.Time
 }
 
 // New returns a Service.
-func New(cat *catalog.Catalog, store Store, adv advisor.Advisor) *Service {
-	return &Service{cat: cat, store: store, adv: adv, now: time.Now}
+func New(cat *catalog.Catalog, store Store, adv advisor.Advisor, fetcher PageFetcher) *Service {
+	return &Service{cat: cat, store: store, adv: adv, fetcher: fetcher, now: time.Now}
 }
 
 // SetClock replaces the clock; for tests and demos of missed days.
@@ -300,4 +307,22 @@ func (s *Service) ExtractSkills(ctx context.Context, req advisor.ExtractRequest)
 		return advisor.ExtractAnswer{}, InvalidError{fmt.Errorf("%w; paste the text instead", err)}
 	}
 	return ans, err
+}
+
+// ImportURL reads a portfolio page and extracts skills from its text.
+func (s *Service) ImportURL(ctx context.Context, url string) (advisor.ExtractAnswer, error) {
+	text, err := s.fetcher.FetchText(ctx, url)
+	if err != nil {
+		// Every fetch failure is about the address or the page the user gave.
+		return advisor.ExtractAnswer{}, InvalidError{fmt.Errorf("couldn't read that page: %w", err)}
+	}
+	return s.ExtractSkills(ctx, advisor.ExtractRequest{Text: text})
+}
+
+// ImportPDF extracts skills from an uploaded PDF (a CV or a LinkedIn "Save to PDF" export).
+func (s *Service) ImportPDF(ctx context.Context, data []byte) (advisor.ExtractAnswer, error) {
+	if err := importer.CheckPDF(data); err != nil {
+		return advisor.ExtractAnswer{}, InvalidError{err}
+	}
+	return s.ExtractSkills(ctx, advisor.ExtractRequest{PDF: data})
 }

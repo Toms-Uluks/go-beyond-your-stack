@@ -63,6 +63,8 @@ func (s *Server) Register(mux *http.ServeMux) {
 	mux.HandleFunc("DELETE /api/profiles/{id}/order", s.handleResetOrder)
 
 	mux.HandleFunc("POST /api/import/text", s.handleImportText)
+	mux.HandleFunc("POST /api/import/url", s.handleImportURL)
+	mux.HandleFunc("POST /api/import/pdf", s.handleImportPDF)
 
 	mux.HandleFunc("GET /api/llm", s.handleGetLLM)
 	mux.HandleFunc("PUT /api/llm", s.handleSetLLM)

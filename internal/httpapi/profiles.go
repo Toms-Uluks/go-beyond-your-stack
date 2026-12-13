@@ -2,12 +2,14 @@ package httpapi
 
 import (
 	"fmt"
+	"io"
 	"net/http"
 	"strconv"
 	"strings"
 
 	"github.com/Toms-Uluks/go-beyond-your-stack/internal/advisor"
 	"github.com/Toms-Uluks/go-beyond-your-stack/internal/app"
+	"github.com/Toms-Uluks/go-beyond-your-stack/internal/importer"
 	"github.com/Toms-Uluks/go-beyond-your-stack/internal/profile"
 	"github.com/Toms-Uluks/go-beyond-your-stack/internal/skillgraph"
 )
@@ -217,6 +219,52 @@ func (s *Server) handleImportText(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.writeJSON(w, http.StatusOK, ans)
+}
+
+func (s *Server) handleImportURL(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		URL string `json:"url"`
+	}
+	if !s.decode(w, r, &req) {
+		return
+	}
+	s.writeExtract(w)(s.svc.ImportURL(r.Context(), req.URL))
+}
+
+// handleImportPDF takes a multipart upload in the "file" field.
+func (s *Server) handleImportPDF(w http.ResponseWriter, r *http.Request) {
+	data, ok := s.readUpload(w, r)
+	if !ok {
+		return
+	}
+	s.writeExtract(w)(s.svc.ImportPDF(r.Context(), data))
+}
+
+func (s *Server) writeExtract(w http.ResponseWriter) func(advisor.ExtractAnswer, error) {
+	return func(ans advisor.ExtractAnswer, err error) {
+		if err != nil {
+			s.fail(w, err)
+			return
+		}
+		s.writeJSON(w, http.StatusOK, ans)
+	}
+}
+
+// readUpload reads the "file" field of a multipart form, capped at the PDF limit.
+func (s *Server) readUpload(w http.ResponseWriter, r *http.Request) ([]byte, bool) {
+	r.Body = http.MaxBytesReader(w, r.Body, importer.MaxPDFBytes+1<<20)
+	file, _, err := r.FormFile("file")
+	if err != nil {
+		s.writeError(w, http.StatusBadRequest, "upload a PDF in the \"file\" field (max 10 MB)")
+		return nil, false
+	}
+	defer file.Close()
+	data, err := io.ReadAll(io.LimitReader(file, importer.MaxPDFBytes+1))
+	if err != nil {
+		s.writeError(w, http.StatusBadRequest, "could not read the upload")
+		return nil, false
+	}
+	return data, true
 }
 
 // respond writes a Change or an error. Use as s.respond(w)(s.svc.Something(...)).

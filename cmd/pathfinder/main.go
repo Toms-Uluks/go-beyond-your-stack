@@ -17,6 +17,7 @@ import (
 	"github.com/Toms-Uluks/go-beyond-your-stack/internal/app"
 	"github.com/Toms-Uluks/go-beyond-your-stack/internal/catalog"
 	"github.com/Toms-Uluks/go-beyond-your-stack/internal/httpapi"
+	"github.com/Toms-Uluks/go-beyond-your-stack/internal/importer"
 	"github.com/Toms-Uluks/go-beyond-your-stack/internal/skillgraph"
 	"github.com/Toms-Uluks/go-beyond-your-stack/internal/store"
 )
@@ -67,7 +68,7 @@ func run() error {
 		agent.SetEnabled(false)
 	}
 
-	svc := app.New(cat, profiles, agent)
+	svc := app.New(cat, profiles, agent, importer.NewFetcher())
 	mux := http.NewServeMux()
 	httpapi.New(svc, agent, log).Register(mux)
 
