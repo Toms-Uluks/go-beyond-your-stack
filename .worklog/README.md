@@ -39,7 +39,7 @@ The first command should list the commits for that decision. The second should s
 | Interface (API, CLI, UI, other) | HTTP JSON API plus a server-rendered web UI |
 | Coding agent(s) and model(s) | Claude (Claude Opus 5.5) |
 | LLM used in the agent feature | Claude, via the Anthropic API |
-| Extensions built, if any | |
+| Extensions built, if any | Skill import from CV text, PDF (incl. LinkedIn export) and portfolio URL with review; "simulate outage" switch; demo clock for missed days; JSON API alongside the UI; CI workflow |
 
 ## Decisions
 
@@ -89,7 +89,7 @@ Copy the block below once per decision.
   reach the Go module proxy, which pushed the choice towards no dependencies; I agreed that suits
   the "standard library first" rule. The agent wrote the store with a concurrency test (20
   parallel updates, none lost) that runs under `-race`.
-- **Commits:** see `git log --grep="Decision: D2"`
+- **Commits:** `2ea2a5e`
 - **Looking back:**
 
 ### D3. Gap analysis from a hand-written catalog: prerequisites and "you already know it" transfers
@@ -115,7 +115,7 @@ Copy the block below once per decision.
 - **Agent's role:** the agent drafted the catalog data and the analysis with table-driven tests,
   including a Laravel developer moving to Go. A test caught a bug in mention detection ("Go" vs
   "golang" order) that was fixed before committing.
-- **Commits:** see `git log --grep="Decision: D3"`
+- **Commits:** `010c163`
 - **Looking back:**
 
 ### D4. Paths are a dependency graph of steps with stable IDs; progress is keyed by step ID
@@ -142,7 +142,7 @@ Copy the block below once per decision.
   start, a missed day, a long break and a goal change. The first version of custom ordering failed
   its own test (Docker could not move ahead of Go because Linux stayed behind); the fix is the
   dependency pull-forward.
-- **Commits:** see `git log --grep="Decision: D4"`
+- **Commits:** `37a60b1`
 - **Looking back:**
 
 ### D5. One Advisor interface, Claude over plain net/http, a rule-based twin, and a Fallback wrapper
@@ -167,7 +167,7 @@ Copy the block below once per decision.
   retries are replaced by the fallback.
 - **Agent's role:** the agent wrote both implementations and tests for timeout, HTTP 529,
   non-JSON replies, an off-path move, a switched-off LLM and a missing key.
-- **Commits:** see `git log --grep="Decision: D5"`
+- **Commits:** `3d154ec`, `0b5ffd3`
 - **Looking back:**
 
 ### D6. The arguer: the LLM argues, code decides what is possible
@@ -191,7 +191,7 @@ Copy the block below once per decision.
 - **Agent's role:** the agent wrote this with tests where the fake model wrongly accepts an
   impossible order. One test expectation was wrong ("start with Kubernetes" is possible once
   prerequisites move too); the behaviour was right and the test was fixed.
-- **Commits:** see `git log --grep="Decision: D6"`
+- **Commits:** `3d154ec`, `0b5ffd3`
 - **Looking back:**
 
 ### D7. Import skills from a CV, a LinkedIn PDF or a portfolio URL, always behind a review step
@@ -217,7 +217,7 @@ Copy the block below once per decision.
 - **Agent's role:** I suggested the LinkedIn/CV/portfolio import; the agent pointed out that
   LinkedIn needs the PDF export, not a URL, and wrote the fetcher with tests for private
   addresses (including the cloud metadata IP), redirects loops, size and content type.
-- **Commits:** see `git log --grep="Decision: D7"`
+- **Commits:** `9b4a153`
 - **Looking back:**
 
 ### D8. Server-rendered UI with html/template and htmx, embedded in the binary
@@ -241,9 +241,15 @@ Copy the block below once per decision.
 - **Agent's role:** the agent built the UI and then checked it with Playwright screenshots against
   a fake Anthropic server. That caught two layout bugs (a form inside a paragraph, misaligned
   buttons) and a clumsy generic step title ("Install Linux"), fixed with curated Linux steps.
-- **Commits:** see `git log --grep="Decision: D8"`
+- **Commits:** `77d1b30`
 - **Looking back:**
 
 ## Anything else
 
-Optional: known limitations, shortcuts you took because of the five-day window, or what you'd build next.
+- **Built after the deadline.** The hackathon deadline (Wed 9 Dec) passed before this was finished;
+  days 2–5 were done in one sitting on 13 Dec as a portfolio project. The "When" fields follow the
+  plan's day numbers, not calendar days.
+- **Known limitations:** the catalog covers common skills only; other skills get generic steps.
+  Pages rendered by JavaScript come back thin when imported by URL. No authentication.
+- **Next:** spaced-repetition recaps, a per-step "too hard / too easy" signal that re-sizes steps,
+  and letting the arguer handle several moves in one message.
