@@ -15,6 +15,7 @@ import (
 
 	"github.com/Toms-Uluks/go-beyond-your-stack/internal/httpapi"
 	"github.com/Toms-Uluks/go-beyond-your-stack/internal/skillgraph"
+	"github.com/Toms-Uluks/go-beyond-your-stack/internal/store"
 )
 
 func main() {
@@ -27,6 +28,7 @@ func main() {
 func run() error {
 	addr := flag.String("addr", ":8080", "HTTP listen address")
 	skillsPath := flag.String("skills", "skills.json", "path to the skill graph JSON")
+	dataPath := flag.String("data", "pathfinder-data.json", "path to the profile data file")
 	flag.Parse()
 
 	log := slog.New(slog.NewTextHandler(os.Stderr, nil))
@@ -37,9 +39,14 @@ func run() error {
 	}
 	log.Info("skill graph loaded", "skills", graph.Len(), "roots", len(graph.Roots()))
 
+	profiles, err := store.Open(*dataPath)
+	if err != nil {
+		return err
+	}
+
 	srv := &http.Server{
 		Addr:              *addr,
-		Handler:           httpapi.New(graph, log).Handler(),
+		Handler:           httpapi.New(graph, profiles, log).Handler(),
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 

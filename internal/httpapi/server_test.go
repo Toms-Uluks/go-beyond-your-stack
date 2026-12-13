@@ -5,10 +5,12 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/Toms-Uluks/go-beyond-your-stack/internal/skillgraph"
+	"github.com/Toms-Uluks/go-beyond-your-stack/internal/store"
 )
 
 func newTestServer(t *testing.T) http.Handler {
@@ -20,7 +22,11 @@ func newTestServer(t *testing.T) http.Handler {
 	if err != nil {
 		t.Fatalf("load graph: %v", err)
 	}
-	return New(g, slog.New(slog.NewTextHandler(io.Discard, nil))).Handler()
+	st, err := store.Open(filepath.Join(t.TempDir(), "data.json"))
+	if err != nil {
+		t.Fatalf("open store: %v", err)
+	}
+	return New(g, st, slog.New(slog.NewTextHandler(io.Discard, nil))).Handler()
 }
 
 func TestRoutes(t *testing.T) {

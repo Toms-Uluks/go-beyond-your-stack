@@ -70,6 +70,28 @@ Copy the block below once per decision.
 - **Commits:** `2d1f097`
 - **Looking back:**
 
+### D2. Store profiles in one JSON file, not a database
+
+- **When:** day 2
+- **Area:** data
+- **Context:** profiles (skills, goal, gap edits, progress) need to survive a restart. The data
+  set is tiny: a few profiles, each a few KB.
+- **Options considered:** SQLite through `modernc.org/sqlite`; PostgreSQL in Docker; one JSON
+  file kept in memory and rewritten on every change.
+- **Choice:** a `FileStore` that keeps profiles in a map behind a `sync.RWMutex` and writes the
+  whole file atomically (temp file + rename). Changes go through `Update(id, fn)`, which runs the
+  read-modify-write under one lock, so concurrent requests cannot lose each other's edits. The
+  HTTP layer depends on a small `ProfileStore` interface, not on the file store.
+- **Why:** zero dependencies and zero setup for whoever runs it (`go run` and done), and the data
+  is readable when debugging. Trade-off: it does not scale past one process or large data, which
+  this service does not need. The interface leaves room to swap in SQLite later.
+- **Agent's role:** the agent proposed SQLite first, as in the original plan. The sandbox could not
+  reach the Go module proxy, which pushed the choice towards no dependencies; I agreed that suits
+  the "standard library first" rule. The agent wrote the store with a concurrency test (20
+  parallel updates, none lost) that runs under `-race`.
+- **Commits:** see `git log --grep="Decision: D2"`
+- **Looking back:**
+
 ## Anything else
 
 Optional: known limitations, shortcuts you took because of the five-day window, or what you'd build next.
