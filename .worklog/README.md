@@ -118,6 +118,33 @@ Copy the block below once per decision.
 - **Commits:** see `git log --grep="Decision: D3"`
 - **Looking back:**
 
+### D4. Paths are a dependency graph of steps with stable IDs; progress is keyed by step ID
+
+- **When:** day 3
+- **Area:** architecture
+- **Context:** the progress check has to say when a step is done, what comes next, and what happens
+  if the path changes. Paths change often: the goal changes, a skill is added or removed, or the
+  developer argues for another order. Missed days must not turn into a backlog.
+- **Options considered:** store the generated path and progress as a step index; store the path
+  as a snapshot and patch it; rebuild the path every time from the profile and key progress by a
+  stable step ID (`skill-slug/step-key`).
+- **Choice:** rebuild every time. Steps within a skill form a chain; a skill's first step depends
+  on the last step of each prerequisite on the path. Order comes from a topological sort that
+  picks the next ready step by custom order, then prerequisite depth, then goal order. A custom
+  order pulls a step's dependencies forward with it, so "Docker before Go" also moves Linux.
+  `Compare` explains a change (added, dropped, finished steps kept or lost, new next step).
+  `Track` gives today's session within the daily budget; after two or more days off it adds a
+  five-minute recap and moves the finish date, never a catch-up pile.
+- **Why:** nothing to keep in sync, so a rebuilt path can never disagree with the profile. Stable
+  IDs mean finished steps stay finished when the path changes, even between full and fast-track
+  steps that share a key. Trade-off: a step whose key changes loses its "done" mark.
+- **Agent's role:** the agent wrote the ordering, progress and diff code with tests for a fresh
+  start, a missed day, a long break and a goal change. The first version of custom ordering failed
+  its own test (Docker could not move ahead of Go because Linux stayed behind); the fix is the
+  dependency pull-forward.
+- **Commits:** see `git log --grep="Decision: D4"`
+- **Looking back:**
+
 ## Anything else
 
 Optional: known limitations, shortcuts you took because of the five-day window, or what you'd build next.
