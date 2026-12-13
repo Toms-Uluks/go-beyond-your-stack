@@ -348,6 +348,22 @@ var aliases = map[string]string{
 	"shell": "Bash", "terraform": "Terraform", "csharp": "C#", "cpp": "C++",
 }
 
+// Names returns the lowercase name and everyday aliases of a skill.
+func (c *Catalog) Names(id skillgraph.ID) []string {
+	s, ok := c.graph.Skill(id)
+	if !ok {
+		return nil
+	}
+	names := []string{strings.ToLower(s.Name)}
+	for alias, real := range aliases {
+		if real == s.Name {
+			names = append(names, alias)
+		}
+	}
+	slices.Sort(names[1:])
+	return names
+}
+
 // LookupAlias resolves a name or everyday alias to a skill.
 func (c *Catalog) LookupAlias(name string) (skillgraph.Skill, bool) {
 	if s, ok := c.graph.Lookup(name); ok {

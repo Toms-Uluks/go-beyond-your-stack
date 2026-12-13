@@ -145,6 +145,55 @@ Copy the block below once per decision.
 - **Commits:** see `git log --grep="Decision: D4"`
 - **Looking back:**
 
+### D5. One Advisor interface, Claude over plain net/http, a rule-based twin, and a Fallback wrapper
+
+- **When:** day 4
+- **Area:** agent setup
+- **Context:** judges score how well the agent feature works, including when an LLM call fails.
+  The agent does three jobs: turn a free-text goal into skills, read a CV for skills, and argue
+  about step order.
+- **Options considered:** call the LLM inline in handlers with retries; the official Go SDK; a
+  small `Advisor` interface with two implementations (Claude and Rules) behind a `Fallback`
+  wrapper, calling the Messages API with `net/http`.
+- **Choice:** the interface. `Fallback` runs Claude with a `context` timeout and answers from
+  Rules on any error, timeout or invalid output, recording why (`meta.fallback_reason`) so the UI
+  can say "answered by rules: LLM timed out". It has an on/off switch to demo an outage live.
+  Claude's output is never trusted: skill names are resolved against `skills.json` (unknown ones
+  become "unmapped"), levels and years are clamped, and malformed JSON is an error that triggers
+  the fallback. CV text is wrapped as data and the prompt says to ignore instructions inside it.
+- **Why:** the app keeps working with no key, no network or a misbehaving model, and every failure
+  mode is testable with a fake Anthropic server (`httptest`). No SDK: the Go module proxy was
+  unreachable, and one POST endpoint does not justify a dependency. Trade-off: no streaming, and
+  retries are replaced by the fallback.
+- **Agent's role:** the agent wrote both implementations and tests for timeout, HTTP 529,
+  non-JSON replies, an off-path move, a switched-off LLM and a missing key.
+- **Commits:** see `git log --grep="Decision: D5"`
+- **Looking back:**
+
+### D6. The arguer: the LLM argues, code decides what is possible
+
+- **When:** day 4
+- **Area:** agent setup
+- **Context:** "an agent that argues with you about the order of the steps". An LLM is good at
+  the argument (is this order wise for this developer?) but can't be trusted to respect
+  prerequisites.
+- **Options considered:** let the LLM return a whole new step order; let it only give advice in
+  prose; let it return a verdict plus one structured move ("skill X before skill Y") that code
+  evaluates.
+- **Choice:** the structured move. Code checks it against the prerequisite graph. A move that
+  breaks a hard prerequisite is refused with the chain ("Kubernetes builds directly on Docker"),
+  even if the model said yes, and the reply says the check overruled the model. A move that is
+  possible but unwise can be rejected by the model; the developer may still apply it. Accepted
+  moves pull prerequisites forward and say so ("Linux and Docker move up too").
+- **Why:** it uses the LLM for judgement and code for facts, so the path can never become
+  impossible. The rule-based arguer handles the same moves without opinions, so arguing still
+  works offline. Trade-off: the arguer handles one move per message.
+- **Agent's role:** the agent wrote this with tests where the fake model wrongly accepts an
+  impossible order. One test expectation was wrong ("start with Kubernetes" is possible once
+  prerequisites move too); the behaviour was right and the test was fixed.
+- **Commits:** see `git log --grep="Decision: D6"`
+- **Looking back:**
+
 ## Anything else
 
 Optional: known limitations, shortcuts you took because of the five-day window, or what you'd build next.
