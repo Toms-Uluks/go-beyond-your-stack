@@ -165,3 +165,30 @@ func TestSameOriginRejectsCrossSitePosts(t *testing.T) {
 		t.Fatalf("cross-origin post: %d", rec.Code)
 	}
 }
+
+// The daily budget belongs to the goal (D9), not to the skill profile.
+func TestDailyBudgetIsPartOfTheGoal(t *testing.T) {
+	h, _, _ := newTestUI(t)
+	board := post(t, h, "/demo", nil, false).Header().Get("Location")
+	page := get(t, h, board).Body.String()
+
+	section := func(id string) string {
+		start := strings.Index(page, `id="`+id+`"`)
+		end := strings.Index(page[start:], "</section>")
+		if start < 0 || end < 0 {
+			t.Fatalf("no section %q", id)
+		}
+		return page[start : start+end]
+	}
+	if !strings.Contains(section("goal"), `name="minutes"`) {
+		t.Error("the daily budget should be set in the Goal section")
+	}
+	if strings.Contains(section("profile"), `name="minutes"`) {
+		t.Error("the daily budget should no longer be in the Skill profile section")
+	}
+
+	rec := post(t, h, board+"/minutes", url.Values{"minutes": {"45"}}, true)
+	if !strings.Contains(rec.Body.String(), `value="45" selected`) {
+		t.Errorf("budget change not reflected: %.300s", rec.Body)
+	}
+}

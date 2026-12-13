@@ -141,6 +141,18 @@ Copy the block below once per decision.
 - **Commits:** `77d1b30`
 - **Looking back:**
 
+### D9. The daily time budget belongs to the goal, not the skill profile
+
+- **When:** day 5
+- **Area:** interface, product
+- **Context:** the "minutes a day" control sat in section 1 (Skill profile), next to what the developer already knows. But the budget isn't something you have, it's something you commit to: the pace you're striving for.
+- **Options considered:** leave it in the profile; move it into section 2 (Goal) as part of what you're aiming for; also move the field into the `Goal` struct in the data model.
+- **Choice:** move the control into the Goal card ("Time you'll commit: 20 min a day"), under the goal statement. The stored field stays `Profile.MinutesPerDay`, so the JSON API (`PUT /api/profiles/{id}/minutes`) and existing data are unchanged.
+- **Why:** a goal is a destination plus a pace; together they give the finish date in section 4. Keeping the data model as it was avoids a breaking API change for a UI-level regrouping. Trade-off: the API still groups the budget with the profile.
+- **Agent's role:** I asked for the move and for this entry. The agent moved the control, added a test that pins the budget to the Goal section (and checks it is gone from the profile), updated the README and checked the card with a screenshot.
+- **Commits:** filled in after the commit
+- **Looking back:**
+
 ## Anything else
 
 - **Built after the deadline.** The hackathon deadline (Wed 9 Dec) passed before this was finished; days 2–5 were done in one sitting on 13 Dec as a portfolio project. The "When" fields follow the plan's day numbers, not calendar days.

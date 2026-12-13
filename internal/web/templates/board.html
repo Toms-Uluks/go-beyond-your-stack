@@ -43,20 +43,6 @@
       <button>Add / update</button>
     </form>
 
-    <form class="row minutes" method="post" action="/p/{{$id}}/minutes" hx-post="/p/{{$id}}/minutes" hx-target="#board">
-      <label>Daily budget
-        <select name="minutes" onchange="this.form.requestSubmit()">
-          <option value="10" {{if eq $p.MinutesPerDay 10}}selected{{end}}>10 min</option>
-          <option value="15" {{if eq $p.MinutesPerDay 15}}selected{{end}}>15 min</option>
-          <option value="20" {{if eq $p.MinutesPerDay 20}}selected{{end}}>20 min</option>
-          <option value="30" {{if eq $p.MinutesPerDay 30}}selected{{end}}>30 min</option>
-          <option value="45" {{if eq $p.MinutesPerDay 45}}selected{{end}}>45 min</option>
-          <option value="60" {{if eq $p.MinutesPerDay 60}}selected{{end}}>60 min</option>
-        </select>
-      </label>
-      <noscript><button class="small">Save</button></noscript>
-    </form>
-
     <details class="import">
       <summary>Import skills from a CV, LinkedIn PDF or portfolio</summary>
       <p class="muted small">The agent suggests skills with levels and evidence. Nothing is saved until you review it.</p>
@@ -89,6 +75,21 @@
           {{if .Unmapped}}<br><span class="muted small">Not in the skill graph, left out: {{range $i, $u := .Unmapped}}{{if $i}}, {{end}}{{$u}}{{end}}</span>{{end}}</p>
       {{end}}
     {{else}}<p class="muted">Where are you heading? A role, a project or a new stack.</p>{{end}}
+
+    <!-- The daily budget is part of the goal: it sets the pace you're aiming for. -->
+    <form class="row minutes" method="post" action="/p/{{$id}}/minutes" hx-post="/p/{{$id}}/minutes" hx-target="#board">
+      <label>Time you'll commit
+        <select name="minutes" onchange="this.form.requestSubmit()">
+          <option value="10" {{if eq $p.MinutesPerDay 10}}selected{{end}}>10 min a day</option>
+          <option value="15" {{if eq $p.MinutesPerDay 15}}selected{{end}}>15 min a day</option>
+          <option value="20" {{if eq $p.MinutesPerDay 20}}selected{{end}}>20 min a day</option>
+          <option value="30" {{if eq $p.MinutesPerDay 30}}selected{{end}}>30 min a day</option>
+          <option value="45" {{if eq $p.MinutesPerDay 45}}selected{{end}}>45 min a day</option>
+          <option value="60" {{if eq $p.MinutesPerDay 60}}selected{{end}}>60 min a day</option>
+        </select>
+      </label>
+      <noscript><button class="small">Save</button></noscript>
+    </form>
 
     <form class="stack" method="post" action="/p/{{$id}}/goal" hx-post="/p/{{$id}}/goal" hx-target="#board" hx-indicator="#goal-spin">
       <div class="seg" role="radiogroup" aria-label="Goal type">
