@@ -92,6 +92,32 @@ Copy the block below once per decision.
 - **Commits:** see `git log --grep="Decision: D2"`
 - **Looking back:**
 
+### D3. Gap analysis from a hand-written catalog: prerequisites and "you already know it" transfers
+
+- **When:** day 2
+- **Area:** architecture, data
+- **Context:** `skills.json` only has parent links (React.js → JavaScript). It says nothing about
+  what must be learned first, or which known skills make a new one cheaper. The gap analysis
+  needs both, and "tell me what to skip because I know it from another language" was a key idea.
+- **Options considered:** use parent links as prerequisites; ask the LLM for prerequisites on
+  every request; a hand-written catalog in Go (roles, hard prerequisites, transfer rules, step
+  templates) checked against `skills.json` at startup.
+- **Choice:** the catalog in `internal/catalog`. Every skill name in it is resolved at startup, so a
+  typo fails tests instead of a request. Prerequisites are checked for cycles. The gap has five
+  statuses: have, skip (covered by a known skill), fast-track (learn only the differences),
+  brush-up (level 1–2) and missing. Unmet prerequisites are pulled in recursively and say what
+  needs them. Manual additions and removals are kept on the profile, and a removed skill does not
+  drag in its prerequisites.
+- **Why:** parent links are taxonomy, not order (Azure's parent is DevOps). Asking the LLM every
+  time is slow, costs money and is not testable. Hand-written rules are deterministic and testable,
+  and they are also the fallback when the LLM is down. Trade-off: the catalog covers only part of
+  the graph, so rare skills get generic steps.
+- **Agent's role:** the agent drafted the catalog data and the analysis with table-driven tests,
+  including a Laravel developer moving to Go. A test caught a bug in mention detection ("Go" vs
+  "golang" order) that was fixed before committing.
+- **Commits:** see `git log --grep="Decision: D3"`
+- **Looking back:**
+
 ## Anything else
 
 Optional: known limitations, shortcuts you took because of the five-day window, or what you'd build next.
