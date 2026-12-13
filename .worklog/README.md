@@ -150,7 +150,7 @@ Copy the block below once per decision.
 - **Choice:** move the control into the Goal card ("Time you'll commit: 20 min a day"), under the goal statement. The stored field stays `Profile.MinutesPerDay`, so the JSON API (`PUT /api/profiles/{id}/minutes`) and existing data are unchanged.
 - **Why:** a goal is a destination plus a pace; together they give the finish date in section 4. Keeping the data model as it was avoids a breaking API change for a UI-level regrouping. Trade-off: the API still groups the budget with the profile.
 - **Agent's role:** I asked for the move and for this entry. The agent moved the control, added a test that pins the budget to the Goal section (and checks it is gone from the profile), updated the README and checked the card with a screenshot.
-- **Commits:** filled in after the commit
+- **Commits:** `37e3fe2`
 - **Looking back:**
 
 ## Anything else
